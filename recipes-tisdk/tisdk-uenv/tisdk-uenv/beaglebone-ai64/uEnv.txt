@@ -9,4 +9,8 @@
 #       it is not evaluated until the bootcmd is run.
 
 dorprocboot=1
+bootpart=1:2
+boot_rprocs=true
+fdtfile=ti/k3-j721e-beagleboneai64.dtb
 name_overlays=ti/k3-j721e-edgeai-apps.dtbo
+uenvcmd=run bootcmd_ti_mmc
