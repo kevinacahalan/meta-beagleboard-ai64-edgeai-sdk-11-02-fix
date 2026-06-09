@@ -8,6 +8,7 @@ From [forum post](https://forum.beagleboard.org/t/edgeai-flasher-images-not-work
 |-----|---------------------|
 | 1. Override `SRC_URI:edgeai` to `REL.PSDK.ANALYTICS.11.02.00.10` / `vision_apps_yocto.xml` | `ti-vision-apps.bbappend` |
 | 2. `DEPENDS:append:edgeai = " nlohmann-json stb"` | `ti-vision-apps.bbappend` |
+| 3. Bump `ti-edgeai-firmware` `SRCREV` + cleansstate reinstall of DSP `.out` files | `ti-edgeai-firmware.bbappend` |
 
 Extra yocto-only helper (not in Markus's post, needed here): `do_compile:prepend:edgeai` patches the 3dsrv makefile to use `$(LINUX_SYSROOT_ARM)/usr/include` because the upstream `$(PSDK_PATH)/toolchain/sysroots/...` path is not valid during bitbake.
 
@@ -23,9 +24,14 @@ These are **not** in Markus's build-fix list but are confirmed working from a bo
 
 Markus reported GRUB/EFI boot ignores `uEnv.txt` `name_overlays`. If your SD card boots via `EFI/BOOT/grub.cfg` instead of U-Boot, you must apply the DT overlay there (and may need `video=DP-1:1920x1080@60` for 4K display underflow). The serial-console boot log from `8e67ee5` used **U-Boot**, where the overlay works without GRUB changes.
 
-### Unverified extras
+### ti-rpmsg-char
 
-- **ti-rpmsg-char patches** (`c536137`) — sysfs fixes for linux-bb.org 6.12; keep unless rpmsg causes problems.
+Use the upstream SDK 11.02 recipe as-is — no bbappend in this layer.
+
+`meta-ti/meta-ti-bsp/recipes-ti/ipc/ti-rpmsg-char.inc` pins **0.6.10** (`SRCREV = 057b1a2…`).
+That is the version `ti-vision-apps` depends on for EdgeAI 11.02.  Custom sysfs patches were
+removed; board `dmesg` showed the IPC failure is missing `rpmsg_chrdev` on virtio0/virtio2
+(firmware never announces the channel), not userspace discovery of existing endpoints.
 
 ## Yocto build instructions for BBAI64
 
@@ -54,9 +60,35 @@ bitbake -k tisdk-default-image   # no EdgeAI
 Build the Edge AI image:
 
 ```bash
-# Required after changing ti-vision-apps manifest (fetches different source tree)
+# Clean rebuild after manifest/firmware layer changes (run before overnight image build)
 bitbake ti-vision-apps -c cleansstate
+bitbake ti-edgeai-firmware -c cleansstate
+bitbake ti-rpmsg-char -c cleansstate   # once, to drop any prior patched build
 bitbake -k tisdk-edgeai-image
+```
+
+## Runtime fix in progress: DSP rpmsg IPC
+
+Board symptom when running inference (`face_detection.yaml`, etc.):
+
+```
+_rpmsg_char_find_ctrldev: virtio0.rpmsg_chrdev.-1.13   # c6x_1 / C66_0
+_rpmsg_char_find_ctrldev: virtio2.rpmsg_chrdev.-1.13   # c7x_1 / C71_0
+IPC: ERROR: Unable to create TX channels for CPU [c6x_1] and [c7x_1]
+```
+
+`dmesg` shows virtio0/virtio2 come online but never log `creating channel rpmsg_chrdev`
+(unlike virtio1/C66_1 and main R5F cores).  DT overlay and DMA heap are OK.
+
+`ti-edgeai-firmware.bbappend` bumps `psdk_fw` SRCREV and pairs with the cleansstate
+rebuild above so DSP `.out` files are reinstalled from git, not a stale workdir cache.
+
+After flashing, verify on the board:
+
+```bash
+dmesg | grep -E 'virtio[0-2].*rpmsg_chrdev|creating channel rpmsg_chrdev'
+ls /sys/bus/rpmsg/devices/ | grep chrdev
+# Expect virtio0, virtio1, virtio2 (and R5F) rpmsg_chrdev entries
 ```
 
 ## References
