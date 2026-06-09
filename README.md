@@ -1,4 +1,18 @@
-This meta layer fixes the `tisdk-edgeai-image` build and runtime for BeagleBone AI-64 on TISDK 11.02 (Scarthgap).
+THIS META-LAYER DOES NOT FIX EDGEAI YET!
+
+
+I let cursor auto go a little crazy. It may have done some useless or wrong changes. I need to do some cleanup and think things through.
+
+
+
+
+
+
+Here is my meta-j721e-sk-edgeai-sdk-11-00-fix repo for reference https://github.com/kevinacahalan/meta-j721e-sk-edgeai-sdk-11-00-fix
+
+------------
+
+This meta layer will fixe the `tisdk-edgeai-image` build and runtime for BeagleBone AI-64 on TISDK 11.02 (Scarthgap).
 
 ## MarkusKrug build fixes (implemented)
 
